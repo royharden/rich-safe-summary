@@ -76,9 +76,18 @@ class SummaryTests(unittest.TestCase):
         self.assertEqual(importlib.metadata.version("rich"), "15.0.0")
         package = Path(rich.__file__).resolve().parent
         self.assertTrue(package.is_relative_to(ROOT))
-        actual = {p.relative_to(package).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
-                  for p in package.rglob("*") if p.is_file() and p.suffix == ".py"}
-        self.assertEqual(actual, provenance["rich_python_sha256"])
+        files = {path.relative_to(package).as_posix(): path
+                 for path in package.rglob("*.py") if path.is_file()}
+        expected = provenance["rich_python_sha256"]
+        self.assertEqual(files.keys(), expected.keys())
+        for name, path in files.items():
+            with self.subTest(path=name):
+                content = path.read_bytes()
+                # The original Git archive used Windows CRLF line endings.
+                crlf = content.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+                hashes = (hashlib.sha256(content).hexdigest(),
+                          hashlib.sha256(crlf).hexdigest())
+                self.assertIn(expected[name], hashes)
 
 
 if __name__ == "__main__":
